@@ -45,7 +45,7 @@ A lightweight, single-file, zero-latency **Advanced CW (Morse Code) Decoder** bu
 
 ### 2. Try Online (Instant Live Demo)
 Launch the decoder directly in your browser without downloading anything:
-👉**https://vfodeck.github.io/DSP-LAB/**
+👉**https://vfodeck.github.io/ADIF-to-Cabrillo-EDI/**
 
 ---
 
@@ -97,7 +97,7 @@ Un **Decoder CW (Codice Morse) Avanzato** leggero, a singolo file e a latenza ze
 
 ### 2. Prova Online (Demo Immediata)
 Avvia il decoder direttamente dal browser senza scaricare nulla:
-👉 **https://vfodeck.github.io/DSP-LAB/**
+👉**https://vfodeck.github.io/ADIF-to-Cabrillo-EDI/**
 
 ---
 
