@@ -97,7 +97,7 @@ Un **Decoder CW (Codice Morse) Avanzato** leggero, a singolo file e a latenza ze
 
 ### 2. Prova Online (Demo Immediata)
 Avvia il decoder direttamente dal browser senza scaricare nulla:
-👉 **[https://github.io](https://github.io)**
+👉 **https://vfodeck.github.io/DSP-LAB/**
 
 ---
 
