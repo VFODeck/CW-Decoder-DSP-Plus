@@ -1,3 +1,6 @@
+<img width="535" height="296" alt="image" src="https://github.com/user-attachments/assets/f332a41d-1009-475e-8357-16fc717d47bc" />
+
+
 # ⚡ VFODeck CW Decoder DSP++ Lab
 
 🌐 **English** | [🇮🇹 Italiano](#-italiano)
