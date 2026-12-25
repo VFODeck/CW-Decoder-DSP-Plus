@@ -45,7 +45,7 @@ A lightweight, single-file, zero-latency **Advanced CW (Morse Code) Decoder** bu
 
 ### 2. Try Online (Instant Live Demo)
 Launch the decoder directly in your browser without downloading anything:
-👉 **[https://github.io](https://github.io)**
+👉**https://vfodeck.github.io/DSP-LAB/**
 
 ---
 
