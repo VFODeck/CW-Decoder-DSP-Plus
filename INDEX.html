@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VFODeck CW Decoder DSP++ Lab</title>
+<style>
+    :root {
+        --bg: #0f1318;
+        --panel: #181f27;
+        --border: #2b3644;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #2ea043;
+        --accent-blue: #1f6feb;
+        --accent-purple: #8957e5;
+        --danger: #da3633;
+        --log-bg: #070a0d;
+        --log-fg: #3fb950;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        padding: 14px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .container {
+        max-width: 1020px;
+        margin: 0 auto;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    h1 {
+        margin: 0 0 14px 0;
+        font-size: 1.35rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 12px;
+    }
+    .badge-dsp {
+        background: linear-gradient(135deg, #6e40c9, #1f6feb);
+        color: #fff;
+        font-size: 0.78rem;
+        padding: 3px 8px;
+        border-radius: 12px;
+        vertical-align: middle;
+        margin-left: 6px;
+        letter-spacing: 0.5px;
+    }
+    .top-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 12px;
+        background: #121820;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+    }
+    button {
+        background: var(--accent-blue);
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 8px 13px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.15s, background 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary {
+        background: #26303d;
+        border: 1px solid #384658;
+    }
+    button.mic-off { background: #1f6feb; font-size: 0.98rem; padding: 9px 15px; }
+    button.mic-on { background: var(--accent); font-size: 0.98rem; padding: 9px 15px; }
+    button.danger { background: var(--danger); }
+
+    .dsp-switch-box {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        background: rgba(137, 87, 229, 0.16);
+        border: 1px solid rgba(137, 87, 229, 0.55);
+        padding: 7px 12px;
+        border-radius: 7px;
+        font-weight: 700;
+        font-size: 0.9rem;
+        color: #d2a8ff;
+        cursor: pointer;
+    }
+
+    .controls-panel {
+        background: #121820;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .ctrl-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+    }
+    .ctrl-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.88rem;
+    }
+    label { color: #c9d1d9; cursor: pointer; user-select: none; }
+    select, input[type="range"] { accent-color: #388bfd; }
+    select {
+        background: #1c2430;
+        color: #fff;
+        border: 1px solid #384658;
+        border-radius: 5px;
+        padding: 4px 8px;
+        font-size: 0.85rem;
+    }
+    .meter-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        min-width: 240px;
+    }
+    .meter-bar {
+        position: relative;
+        flex: 1;
+        height: 15px;
+        background: #090d12;
+        border: 1px solid #303b49;
+        border-radius: 7px;
+        overflow: hidden;
+    }
+    .meter-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #2ea043, #d29922 75%, #da3633 95%);
+        transition: width 0.035s linear;
+    }
+    .thresh-marker {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: #ffffff;
+        box-shadow: 0 0 4px #000;
+        left: 35%;
+    }
+    .hyst-marker {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: rgba(163, 113, 247, 0.85);
+        left: 28%;
+    }
+    .led {
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        background: #2b323b;
+        border: 1px solid #48525e;
+        display: inline-block;
+    }
+    .led.on {
+        background: #ff4444;
+        box-shadow: 0 0 8px #ff4444;
+        border-color: #ff8888;
+    }
+
+    .dsp-telemetry {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        background: #0b0f14;
+        border: 1px solid #26303d;
+        border-radius: 6px;
+        padding: 6px 12px;
+        font-family: monospace;
+        font-size: 0.82rem;
+        color: #8b949e;
+    }
+    .dsp-telemetry span b { color: #d2a8ff; }
+
+    .log-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+        gap: 8px;
+    }
+    .morse-buffer {
+        font-family: monospace;
+        font-size: 1.05rem;
+        color: #ffd54f;
+        min-height: 22px;
+        letter-spacing: 2px;
+    }
+    .output-box {
+        background: var(--log-bg);
+        color: var(--log-fg);
+        border: 1px solid #2b3644;
+        border-radius: 8px;
+        padding: 14px;
+        min-height: 320px;
+        max-height: 500px;
+        overflow-y: auto;
+        font-family: "Consolas", "Courier New", monospace;
+        font-size: 1.15rem;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .hl-call { color: #ffd54f; font-weight: bold; background: rgba(255, 213, 79, 0.12); padding: 0 4px; margin: 0 3px; border-radius: 3px; }
+    .hl-rst  { color: #ff8a65; font-weight: bold; background: rgba(255, 138, 101, 0.12); padding: 0 4px; margin: 0 3px; border-radius: 3px; }
+    .hl-q    { color: #4fc3f7; font-weight: bold; background: rgba(79, 195, 247, 0.12); padding: 0 4px; margin: 0 3px; border-radius: 3px; }
+
+    .footer-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 10px;
+        font-size: 0.84rem;
+        color: var(--muted);
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>
+        <span>⚡ VFODeck CW Decoder <span class="badge-dsp">DSP++ LAB</span></span>
+        <div style="display:flex; gap:8px; align-items:center;">
+            <button id="langToggleBtn" class="secondary" style="padding:7px 11px;">🇬🇧 English</button>
+        </div>
+    </h1>
+
+    <div class="top-bar">
+        <button id="micToggleBtn" class="mic-off">🎙️ Avvia Decoder (ON)</button>
+
+        <label class="dsp-switch-box" title="Attiva o disattiva al volo i filtri avanzati DSP++ (4° Ordine + RMS Isteresi + Soglia Adattiva Hand-Key) per confrontare con il DSP standard">
+            <input type="checkbox" id="dspPlusToggle" checked> 🧠 DSP++ Enhancer (ON/OFF)
+        </label>
+		        <label class="dsp-switch-box" style="background: rgba(79, 195, 247, 0.14); border-color: rgba(79, 195, 247, 0.55); color: #79c0ff;" title="Attiva o disattiva il dizionario QSO intelligente per separare frasi, nominativi e comandi attaccati">
+            <input type="checkbox" id="qsoDictToggle" checked> 📖 QSO Dict (ON/OFF)
+        </label>
+        <label class="dsp-switch-box" style="background: rgba(255, 213, 79, 0.14); border-color: rgba(255, 213, 79, 0.55); color: #ffd54f;" title="Modalità Preamplificatore (AMP) per segnali DX molto deboli al limite del rumore">
+            <input type="checkbox" id="weakSignalToggle"> 📶 Weak DX (AMP)
+        </label>
+
+
+        <div style="margin-left:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <select id="rbnBandSelect" title="Seleziona banda per Reverse Beacon Network">
+                <option value="">RBN: All Bands</option>
+                <option value="160">160m</option>
+                <option value="80">80m</option>
+                <option value="40" selected>40m</option>
+                <option value="30">30m</option>
+                <option value="20">20m</option>
+                <option value="17">17m</option>
+                <option value="15">15m</option>
+                <option value="12">12m</option>
+                <option value="10">10m</option>
+            </select>
+            <button id="rbnOpenBtn" class="secondary">📡 RBN</button>
+            <button id="saveTxtBtn" class="secondary">💾 Salva TXT</button>
+            <button id="clearLogBtn" class="danger">🧹 Pulisci Log</button>
+        </div>
+    </div>
+
+    <div class="controls-panel">
+        <div class="ctrl-row">
+            <div class="ctrl-group">
+                <label for="micGainSlider" id="lblGain">Guadagno RX:</label>
+                <input type="range" id="micGainSlider" min="5" max="150" value="80" style="width:130px;">
+                <span id="micGainVal" style="min-width:36px; font-family:monospace;">80%</span>
+            </div>
+
+            <div class="meter-wrap">
+                <span id="lblLevel" style="font-size:0.86rem;">Segnale:</span>
+                <div class="meter-bar">
+                    <div class="meter-fill" id="micMeterFill"></div>
+                    <div class="hyst-marker" id="hystMarker" title="Soglia di rilascio (Isteresi Anti-QSB)"></div>
+                    <div class="thresh-marker" id="threshMarker" title="Soglia di aggancio (Threshold)"></div>
+                </div>
+                <span class="led" id="ledMark"></span>
+                <span id="ledStatusText" style="font-family:monospace; font-size:0.82rem; min-width:54px;">RX</span>
+            </div>
+        </div>
+
+        <div class="ctrl-row">
+            <div class="ctrl-group">
+                <label for="cwFreqSlider">Filter (Hz):</label>
+                <input type="range" id="cwFreqSlider" min="400" max="900" step="10" value="700" style="width:135px;">
+                <span id="cwFreqVal" style="font-family:monospace; min-width:48px;">700 Hz</span>
+            </div>
+
+            <div class="ctrl-group">
+                <label for="cwWpmSlider">Speed (WPM):</label>
+                <input type="range" id="cwWpmSlider" min="8" max="45" value="20" style="width:135px;">
+                <span id="cwWpmVal" style="font-family:monospace; min-width:52px;">20 WPM</span>
+            </div>
+
+            <div class="ctrl-group">
+                <label for="micThreshSlider">Threshold:</label>
+                <input type="range" id="micThreshSlider" min="10" max="255" value="85" style="width:220px;">
+                <span id="micThreshVal" style="font-family:monospace; min-width:30px;">85</span>
+            </div>
+        </div>
+
+        <div class="ctrl-row">
+            <label class="ctrl-group"><input type="checkbox" id="micAutoThreshToggle" checked> ⚡ Auto-Threshold</label>
+            <label class="ctrl-group"><input type="checkbox" id="micAutoWpmToggle" checked> 🔄 Auto-WPM (RX)</label>
+            <label class="ctrl-group"><input type="checkbox" id="micPitchTestToggle"> 🎯 Pitch-Test</label>
+            <label class="ctrl-group"><input type="checkbox" id="micSidetoneToggle"> <span id="lblSidetone">🔊 Sidetone Locale</span></label>
+        </div>
+
+        <!-- Live DSP++ Telemetry Bar -->
+           <!-- Live DSP++ Telemetry Bar -->
+   <div class="dsp-telemetry" id="dspTelemetry">
+       <span>Filter: <b id="telFilter">4th Order (2x Biquad)</b></span>
+       <span>Detector: <b id="telDetector">RMS + Hysteresis (18%)</b></span>
+       <span>DAH/DIT Ratio: <b id="telRatio">3.00x</b></span>
+       <span>Split Threshold: <b id="telSplit">2.00x</b></span>
+   </div>
+
+    </div>
+
+    <div class="log-header">
+        <div class="morse-buffer" id="morseBuffer"></div>
+        <span id="statusBadge" style="font-size:0.84rem; color:#8b949e;">Pronto — Premi "Avvia Decoder (ON)"</span>
+    </div>
+    <div class="output-box" id="outputText"></div>
+
+    <div class="footer-bar">
+        <span id="footerLegend">Legenda colori: <b style="color:#ffd54f;">Nominativi</b> • <b style="color:#ff8a65;">RST (599/5NN)</b> • <b style="color:#4fc3f7;">Codici Q &amp; Abbreviazioni</b></span>
+        <span>VFODeck CW DSP++ Lab • MIT License</span>
+    </div>
+</div>
+
+<script>
+(() => {
+    let currentLang = localStorage.getItem('vfodeck_dsp_lang') || 'it';
+    const I18N = {
+        it: {
+            langBtn: '🇬🇧 English',
+            micOff: '🎙️ Avvia Decoder (ON)',
+            micOn: '⏹️ Ferma Decoder (OFF)',
+            saveTxt: '💾 Salva TXT',
+            clearLog: '🧹 Pulisci Log',
+            gain: 'Guadagno RX:',
+            level: 'Segnale:',
+            sidetone: '🔊 Sidetone Locale',
+            ready: 'Pronto — Premi "Avvia Decoder (ON)"',
+            listening: '🎙️ In ascolto CW (DSP++ Attivo)...',
+            listeningStd: '🎙️ In ascolto CW (DSP Standard)...',
+            legend: 'Legenda colori: <b style="color:#ffd54f;">Nominativi</b> • <b style="color:#ff8a65;">RST (599/5NN)</b> • <b style="color:#4fc3f7;">Codici Q &amp; Abbreviazioni</b>'
+        },
+        en: {
+            langBtn: '🇮🇹 Italiano',
+            micOff: '🎙️ Start Decoder (ON)',
+            micOn: '⏹️ Stop Decoder (OFF)',
+            saveTxt: '💾 Save TXT',
+            clearLog: '🧹 Clear Log',
+            gain: 'RX Gain:',
+            level: 'Signal:',
+            sidetone: '🔊 Local Sidetone',
+            ready: 'Ready — Click "Start Decoder (ON)"',
+            listening: '🎙️ Listening CW (DSP++ Active)...',
+            listeningStd: '🎙️ Listening CW (Standard DSP)...',
+            legend: 'Color key: <b style="color:#ffd54f;">Callsigns</b> • <b style="color:#ff8a65;">RST (599/5NN)</b> • <b style="color:#4fc3f7;">Q-Codes &amp; Abbreviations</b>'
+        }
+    };
+
+    // --- DOM Elements ---
+    const langToggleBtn = document.getElementById('langToggleBtn');
+    const micToggleBtn = document.getElementById('micToggleBtn');
+    const dspPlusToggle = document.getElementById('dspPlusToggle');
+    const rbnBandSelect = document.getElementById('rbnBandSelect');
+    const rbnOpenBtn = document.getElementById('rbnOpenBtn');
+    const saveTxtBtn = document.getElementById('saveTxtBtn');
+    const clearLogBtn = document.getElementById('clearLogBtn');
+
+    const micGainSlider = document.getElementById('micGainSlider');
+    const micGainVal = document.getElementById('micGainVal');
+    const micMeterFill = document.getElementById('micMeterFill');
+    const threshMarker = document.getElementById('threshMarker');
+    const hystMarker = document.getElementById('hystMarker');
+    const ledMark = document.getElementById('ledMark');
+    const ledStatusText = document.getElementById('ledStatusText');
+
+    const cwFreqSlider = document.getElementById('cwFreqSlider');
+    const cwFreqVal = document.getElementById('cwFreqVal');
+    const cwWpmSlider = document.getElementById('cwWpmSlider');
+    const cwWpmVal = document.getElementById('cwWpmVal');
+    const micThreshSlider = document.getElementById('micThreshSlider');
+    const micThreshVal = document.getElementById('micThreshVal');
+    const micAutoThreshToggle = document.getElementById('micAutoThreshToggle');
+    const micAutoWpmToggle = document.getElementById('micAutoWpmToggle');
+    const micPitchTestToggle = document.getElementById('micPitchTestToggle');
+    const micSidetoneToggle = document.getElementById('micSidetoneToggle');
+
+    const telFilter = document.getElementById('telFilter');
+    const telDetector = document.getElementById('telDetector');
+    const telRatio = document.getElementById('telRatio');
+    const telSplit = document.getElementById('telSplit');
+
+    const morseBuffer = document.getElementById('morseBuffer');
+    const statusBadge = document.getElementById('statusBadge');
+    const outputText = document.getElementById('outputText');
+
+    // --- Audio & DSP State ---
+    let micActive = false;
+    let audioCtx = null;
+    let micStream = null;
+    let micSource = null;
+    let micGainNode = null;
+    let cwFilter1 = null;
+    let cwFilter2 = null; // Cascaded 4th-order stage for DSP++
+    let cwAnalyser = null;
+    let pitchAnalyser = null;
+    let sidetoneOsc = null;
+    let sidetoneGain = null;
+
+    // CW Decoding State
+    let micToneDetected = false;
+    let micToneStartTime = 0;
+    let lastToneEndTime = 0;
+    let currentSymbol = '';
+    let charDecoded = true;
+    let spaceAdded = true;
+    let noiseFloor = 25;
+    let signalCeiling = 140;
+    let estimatedDitSec = 0.06;
+    let estimatedDahSec = 0.18; // Adaptive DAH tracking for Hand-Key / Bug tolerance
+    let ditHistory = [];
+    let dahHistory = [];
+    let pitchHistory = [];
+
+    const MORSE_MAP = {
+        '.-': 'A', '-...': 'B', '-.-.': 'C', '-..': 'D', '.': 'E',
+        '..-.': 'F', '--.': 'G', '....': 'H', '..': 'I', '.---': 'J',
+        '-.-': 'K', '.-..': 'L', '--': 'M', '-.': 'N', '---': 'O',
+        '.--.': 'P', '--.-': 'Q', '.-.': 'R', '...': 'S', '-': 'T',
+        '..-': 'U', '...-': 'V', '.--': 'W', '-..-': 'X', '-.--': 'Y',
+        '--..': 'Z', '-----': '0', '.----': '1', '..---': '2', '...--': '3',
+        '....-': '4', '.....': '5', '-....': '6', '--...': '7', '---..': '8',
+        '----.': '9', '.-.-.-': '.', '--..--': ',', '..--..': '?', '-..-.': '/',
+        '-...-': '=', '.-.-.': '<AR>', '...-.-': '<SK>', '-.-.-': '<KA>',
+        '-.--.': '<KN>', '-...-.-': '<BK>', '.-...': '<AS>'
+    };
+
+    // --- Real-Time Color Highlighter ---
+	
+	
+	
+	
+        const qsoDictToggle = document.getElementById('qsoDictToggle');
+    qsoDictToggle.addEventListener('change', () => updateHighlights());
+
+    const QSO_WORDS = [
+        'CQ', 'TEST', 'DX', 'DE', 'TU', 'TNX', 'TKS', '73', '88', 'BK', 'AR', 'SK', 'KN', 'K',
+        'PSE', 'UR', 'RST', 'NAME', 'OP', 'QTH', 'QRZ', 'QSL', 'QRM', 'QRN', 'QSB', 'QSO', 'QRP',
+        'QSY', 'QRT', 'QRV', 'QSX', 'GM', 'GA', 'GE', 'GN', 'GL', 'GD', 'HPE', 'CUAGN', 'CUL',
+        'FB', 'DR', 'OM', 'YL', 'XYL', 'HR', 'ES', 'HW', 'CPI', 'CPY', 'FER', 'RPRT', 'SIG',
+        'SIGS', 'AGN', 'NR', 'SRI', 'CFM', 'RIG', 'ANT', 'PWR', 'WX', 'TEMP', 'WATT', 'WATTS',
+        'DIPOLE', 'YAGI', 'BEAM', 'VERT', 'POTA', 'SOTA', 'IOTA', 'WWFF', 'COTA', 'NA', 'EU', 'AS', 'UP'
+    ];
+    const QSO_REGEX = new RegExp('\\b(Q[A-Z]{2}|' + QSO_WORDS.join('|') + ')\\b', 'g');
+
+    const updateHighlights = () => {
+        cwObserver.disconnect();
+        let raw = outputText.textContent;
+
+        if (qsoDictToggle && qsoDictToggle.checked) {
+            // 1. Stacca CQ + DX / TEST (es. CQDX -> CQ DX, CQCQTEST -> CQ CQ TEST)
+            raw = raw.replace(/\b(CQ)(DX|TEST|[A-Z0-9]{2,})/g, '$1 $2');
+            raw = raw.replace(/\b(CQ|TEST|DX)([A-Z0-9]{2,})/g, '$1 $2');
+
+            // 2. Stacca comandi prima di un nominativo (es. DEI1ABC -> DE I1ABC, OPI1ABC -> OP I1ABC)
+            raw = raw.replace(/\b(CQ|TEST|DX|DE|TU|73|BK|OP|AGN|CFM)([A-Z0-9]{1,3}[0-9][A-Z]{1,4}(?:\/[A-Z0-9]+)?)\b/g, '$1 $2');
+
+            // 3. Stacca K o altre parole chiave attaccate SUBITO DOPO un nominativo (es. PA3CWNK -> PA3CWN K, I1ABCTU -> I1ABC TU)
+            raw = raw.replace(/\b([A-Z0-9]{1,3}[0-9][A-Z]{1,4}(?:\/[A-Z0-9]{1,4})?)(K|DE|TU|TNX|73|88|BK|QSL|QRZ|RST|UR|FB|HR|5NN|599)\b/g, '$1 $2');
+
+            // 4. Stacca parole QSO comuni incollate tra loro o prima di RST (es. UR599 -> UR 599, FBHR -> FB HR, NAMEIS -> NAME IS)
+            raw = raw.replace(/(UR|RST|RPRT)([1-5][1-9N][1-9N])/g, '$1 $2');
+            raw = raw.replace(/([1-5][1-9N][1-9N])([A-Z0-9]{2,})/g, '$1 $2');
+            raw = raw.replace(/\b(TU|73)(UR|RST|TU|73|DE|FB|GL)\b/g, '$1 $2');
+
+            raw = raw.replace(/\b(FB|HR|GM|GA|GE|GN|GL|TNX|TKS|HPE|NAME|MY|IS|QTH|RIG|ANT|WX|ES|DR|OM|YL|PSE|73)(HR|OM|YL|FER|CUAGN|CUL|IS|UR|MY|QTH|NAME|OP|73|GL|FB|ES|K|TU)\b/g, '$1 $2');
+  
+        }
+
+        let safe = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        safe = safe.replace(/\b([A-Z0-9]{1,3}[0-9][A-Z]{1,4}(?:\/[A-Z0-9]{1,4})?)\b/g, '<span class="hl-call">$1</span>');
+        safe = safe.replace(QSO_REGEX, '<span class="hl-q">$1</span>');
+        safe = safe.replace(/\b([1-5][1-9N][1-9N])\b/g, '<span class="hl-rst">$1</span>');
+
+        if (outputText.innerHTML !== safe) {
+            outputText.innerHTML = safe;
+            outputText.scrollTop = outputText.scrollHeight;
+        }
+   
+        cwObserver.observe(outputText, { childList: true, characterData: true, subtree: true });
+    };
+    const cwObserver = new MutationObserver(updateHighlights);
+    cwObserver.observe(outputText, { childList: true, characterData: true, subtree: true });
+
+    function appendDecodedText(str) {
+        if (!str) return;
+        outputText.appendChild(document.createTextNode(str));
+        if (outputText.textContent.length > 15000) {
+            outputText.textContent = outputText.textContent.slice(-10000);
+        }
+        outputText.scrollTop = outputText.scrollHeight;
+    }
+
+    // --- Dynamic Audio Filter Routing (2nd Order Standard vs 4th Order Cascaded DSP++) ---
+    function updateFilterTopology() {
+        const isDspPlus = dspPlusToggle.checked;
+           telFilter.textContent = isDspPlus ? '4th Order (2x Biquad)' : '2nd Order (Standard)';
+          telDetector.textContent = isDspPlus ? 'RMS + Hysteresis (18%)' : 'Linear Peak (Standard)';
+
+        hystMarker.style.display = isDspPlus ? 'block' : 'none';
+        if (micActive) {
+            statusBadge.textContent = isDspPlus ? I18N[currentLang].listening : I18N[currentLang].listeningStd;
+        }
+        if (!cwFilter1 || !cwFilter2 || !cwAnalyser) return;
+        try { cwFilter1.disconnect(); } catch (_) {}
+        try { cwFilter2.disconnect(); } catch (_) {}
+
+        if (isDspPlus) {
+            // Q=10 per stage cascaded -> steep skirts without excessive ringing
+            cwFilter1.Q.value = 5.5;
+            cwFilter2.Q.value = 5.5;
+            cwFilter1.connect(cwFilter2);
+            cwFilter2.connect(cwAnalyser);
+        } else {
+            // Single 2nd-order bandpass (identical to Coach & Decoder)
+            cwFilter1.Q.value = 14.0;
+            cwFilter1.connect(cwAnalyser);
+        }
+    }
+    // --- Settings Persistence ---
+    function loadSettings() {
+        try {
+            const s = JSON.parse(localStorage.getItem('vfodeck_dsp_cfg') || '{}');
+            if (s.gain) micGainSlider.value = s.gain;
+            if (s.freq) cwFreqSlider.value = s.freq;
+            if (s.wpm) cwWpmSlider.value = s.wpm;
+            if (s.thresh) micThreshSlider.value = s.thresh;
+        } catch (_) {}
+        micGainVal.textContent = micGainSlider.value + '%';
+        cwFreqVal.textContent = cwFreqSlider.value + ' Hz';
+        cwWpmVal.textContent = cwWpmSlider.value + ' WPM';
+        micThreshVal.textContent = micThreshSlider.value;
+        estimatedDitSec = 1.2 / parseInt(cwWpmSlider.value);
+        estimatedDahSec = estimatedDitSec * 3.0;
+        updateThreshMarker();
+    }
+
+    function saveSettings() {
+        try {
+            localStorage.setItem('vfodeck_dsp_cfg', JSON.stringify({
+                gain: micGainSlider.value,
+                freq: cwFreqSlider.value,
+                wpm: cwWpmSlider.value,
+                thresh: micThreshSlider.value
+            }));
+        } catch (_) {}
+    }
+
+    function updateThreshMarker() {
+        const val = parseInt(micThreshSlider.value);
+        micThreshVal.textContent = val;
+        const pct = Math.min(99, Math.max(1, (val / 255) * 100));
+        threshMarker.style.left = pct + '%';
+        // Hysteresis release marker at 82% of engagement threshold
+        hystMarker.style.left = Math.max(1, pct * 0.82) + '%';
+    }
+
+    function applyLanguage() {
+        const t = I18N[currentLang];
+        langToggleBtn.textContent = t.langBtn;
+        micToggleBtn.textContent = micActive ? t.micOn : t.micOff;
+        saveTxtBtn.textContent = t.saveTxt;
+        clearLogBtn.textContent = t.clearLog;
+        document.getElementById('lblGain').textContent = t.gain;
+        document.getElementById('lblLevel').textContent = t.level;
+        document.getElementById('lblSidetone').textContent = t.sidetone;
+        document.getElementById('footerLegend').innerHTML = t.legend;
+        if (!micActive) {
+            statusBadge.textContent = t.ready;
+        } else {
+            statusBadge.textContent = dspPlusToggle.checked ? t.listening : t.listeningStd;
+        }
+    }
+
+    // --- UI Events ---
+    langToggleBtn.addEventListener('click', () => {
+        currentLang = currentLang === 'it' ? 'en' : 'it';
+        localStorage.setItem('vfodeck_dsp_lang', currentLang);
+        applyLanguage();
+    });
+
+    dspPlusToggle.addEventListener('change', () => {
+        updateFilterTopology();
+        if (!dspPlusToggle.checked) {
+            telRatio.textContent = '3.00x';
+            telSplit.textContent = '2.00x';
+        }
+    });
+
+    micGainSlider.addEventListener('input', () => {
+        const pct = parseInt(micGainSlider.value);
+        micGainVal.textContent = pct + '%';
+        if (micGainNode && audioCtx) {
+            const g = Math.pow(pct / 100, 1.5) * 3.6;
+            micGainNode.gain.setValueAtTime(g, audioCtx.currentTime);
+        }
+        saveSettings();
+    });
+
+    cwFreqSlider.addEventListener('input', () => {
+        const hz = parseInt(cwFreqSlider.value);
+        cwFreqVal.textContent = hz + ' Hz';
+        if (cwFilter1 && audioCtx) cwFilter1.frequency.setValueAtTime(hz, audioCtx.currentTime);
+        if (cwFilter2 && audioCtx) cwFilter2.frequency.setValueAtTime(hz, audioCtx.currentTime);
+        if (sidetoneOsc && audioCtx) sidetoneOsc.frequency.setValueAtTime(hz, audioCtx.currentTime);
+        saveSettings();
+    });
+
+    cwWpmSlider.addEventListener('input', () => {
+        const wpm = parseInt(cwWpmSlider.value);
+        cwWpmVal.textContent = wpm + ' WPM';
+        estimatedDitSec = 1.2 / wpm;
+        estimatedDahSec = estimatedDitSec * 3.0;
+        saveSettings();
+    });
+
+    micThreshSlider.addEventListener('input', () => {
+        updateThreshMarker();
+        saveSettings();
+    });
+
+    rbnOpenBtn.addEventListener('click', () => {
+        const band = rbnBandSelect.value;
+        let url = "https://reversebeacon.net" + "/main.php?zoom=-3.50,107.48,1.10&max_age=15,minutes&rows=50&modes=cw&hide=distance_mi";
+        if (band) url += "&bands=" + encodeURIComponent(band);
+        window.open(url, 'RBN_Live_Spots', 'width=960,height=700,resizable=yes,scrollbars=yes');
+    });
+
+    saveTxtBtn.addEventListener('click', () => {
+        const blob = new Blob([outputText.textContent], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'VFODeck_CW_DSP_Plus_Log.txt';
+        a.click();
+    });
+
+    clearLogBtn.addEventListener('click', () => {
+        outputText.textContent = '';
+        morseBuffer.textContent = '';
+        currentSymbol = '';
+    });
+
+    function scheduleSidetone(on) {
+        if (!audioCtx || !sidetoneGain) return;
+        const now = audioCtx.currentTime;
+        sidetoneGain.gain.cancelScheduledValues(now);
+        sidetoneGain.gain.setTargetAtTime(on ? 0.15 : 0.0, now, 0.004);
+    }
+
+    // --- Audio Engine Start / Stop ---
+    async function startDecoder() {
+        try {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+                });
+            } catch (_) {
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            }
+
+            micSource = audioCtx.createMediaStreamSource(micStream);
+            micGainNode = audioCtx.createGain();
+            micGainNode.gain.value = Math.pow(parseInt(micGainSlider.value) / 100, 1.5) * 3.6;
+
+            const initHz = parseInt(cwFreqSlider.value);
+            cwFilter1 = audioCtx.createBiquadFilter();
+            cwFilter1.type = 'bandpass';
+            cwFilter1.frequency.value = initHz;
+            cwFilter1.Q.value = 5.5;
+
+            cwFilter2 = audioCtx.createBiquadFilter();
+            cwFilter2.type = 'bandpass';
+            cwFilter2.frequency.value = initHz;
+            cwFilter2.Q.value = 5.5;
+
+            cwAnalyser = audioCtx.createAnalyser();
+            cwAnalyser.fftSize = 256;
+            cwAnalyser.smoothingTimeConstant = 0.25;
+
+            pitchAnalyser = audioCtx.createAnalyser();
+            pitchAnalyser.fftSize = 2048;
+            pitchAnalyser.smoothingTimeConstant = 0.2;
+
+            sidetoneOsc = audioCtx.createOscillator();
+            sidetoneGain = audioCtx.createGain();
+            sidetoneOsc.type = 'sine';
+            sidetoneOsc.frequency.value = initHz;
+            sidetoneGain.gain.value = 0;
+            sidetoneOsc.connect(sidetoneGain);
+            sidetoneGain.connect(audioCtx.destination);
+            sidetoneOsc.start();
+
+            micSource.connect(micGainNode);
+            micGainNode.connect(cwFilter1);
+            micGainNode.connect(pitchAnalyser);
+
+            micActive = true;
+            updateFilterTopology();
+            micToggleBtn.className = 'mic-on';
+            applyLanguage();
+            requestAnimationFrame(processAudioLoop);
+        } catch (err) {
+            alert((currentLang === 'it'
+                ? "Impossibile accedere al microfono: "
+                : "Microphone access error: ") + err.message);
+        }
+    }
+
+    function stopDecoder() {
+        micActive = false;
+        scheduleSidetone(false);
+        if (sidetoneOsc) { try { sidetoneOsc.stop(); } catch (_) {} sidetoneOsc = null; }
+        if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+        if (micSource) { try { micSource.disconnect(); } catch (_) {} micSource = null; }
+        micToggleBtn.className = 'mic-off';
+        ledMark.classList.remove('on');
+        micMeterFill.style.width = '0%';
+        applyLanguage();
+    }
+
+    micToggleBtn.addEventListener('click', () => {
+        if (micActive) stopDecoder();
+        else startDecoder();
+    });
+
+    // --- Main DSP++ Loop ---
+    function processAudioLoop() {
+        if (!micActive || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const isDspPlus = dspPlusToggle.checked;
+		     const isWeakDx = document.getElementById('weakSignalToggle')?.checked;
+
+
+        // 1. Envelope Detection: RMS Energy (DSP++) vs Instant Peak (Standard)
+        const timeData = new Uint8Array(cwAnalyser.fftSize);
+        cwAnalyser.getByteTimeDomainData(timeData);
+        let level = 0;
+
+        if (isDspPlus) {
+            let sumSq = 0;
+            for (let i = 0; i < timeData.length; i++) {
+                const norm = (timeData[i] - 128) / 128;
+                sumSq += norm * norm;
+            }
+            const rms = Math.sqrt(sumSq / timeData.length);
+            // Scaled RMS * 1.414 matches sine-wave peak while rejecting brief QRN clicks
+           
+		          const rmsBoost = isWeakDx ? 1.75 : 1.55;
+         level = Math.min(255, Math.round(rms * 255 * rmsBoost));
+  
+        } else {
+            for (let i = 0; i < timeData.length; i++) {
+                const amp = Math.abs(timeData[i] - 128) * 2;
+                if (amp > level) level = amp;
+            }
+        }
+        micMeterFill.style.width = Math.min(100, (level / 255) * 100) + '%';
+
+        // 2. Auto-Threshold (Proven 0.72 Peak-Hold)
+        if (micAutoThreshToggle.checked) {
+            if (level <= noiseFloor) {
+                noiseFloor = (noiseFloor * 0.85) + (level * 0.15);
+            } else {
+                noiseFloor = (noiseFloor * 0.998) + (level * 0.002);
+            }
+
+                    const minSpan = isWeakDx ? 8 : 18;
+            const minMargin = isWeakDx ? 5 : 14;
+            const threshRatio = isWeakDx ? 0.58 : 0.72;
+
+            if (level >= signalCeiling) {
+                signalCeiling = (signalCeiling * 0.55) + (level * 0.45);
+            } else if (signalCeiling > noiseFloor + minSpan) {
+                signalCeiling = Math.max(noiseFloor + minSpan, signalCeiling * 0.9997);
+            }
+
+            const targetThresh = Math.min(248, Math.max(noiseFloor + minMargin, Math.round(noiseFloor + (signalCeiling - noiseFloor) * threshRatio)));
+    
+            const currentThresh = parseInt(micThreshSlider.value);
+            const smoothThresh = (targetThresh > currentThresh)
+                ? Math.round(currentThresh + (targetThresh - currentThresh) * 0.35)
+                : Math.round(currentThresh - Math.min(1, (currentThresh - targetThresh) * 0.02));
+
+            if (smoothThresh !== currentThresh) {
+                micThreshSlider.value = smoothThresh;
+                updateThreshMarker();
+            }
+        }
+
+        // 3. Pitch-Test (400-900 Hz Scanner)
+        if (micPitchTestToggle.checked && pitchAnalyser) {
+            const pBins = new Uint8Array(pitchAnalyser.frequencyBinCount);
+            pitchAnalyser.getByteFrequencyData(pBins);
+            const hzPerBin = audioCtx.sampleRate / pitchAnalyser.fftSize;
+            const minBin = Math.floor(400 / hzPerBin);
+            const maxBin = Math.ceil(900 / hzPerBin);
+
+            let maxVal = 0, bestBin = -1, sumVal = 0;
+            for (let i = minBin; i <= maxBin; i++) {
+                sumVal += pBins[i];
+                if (pBins[i] > maxVal) { maxVal = pBins[i]; bestBin = i; }
+            }
+            const avgVal = sumVal / (maxBin - minBin + 1);
+            if (bestBin > 0 && maxVal > avgVal + 28 && maxVal > 60) {
+                const detectedHz = Math.round((bestBin * hzPerBin) / 10) * 10;
+                pitchHistory.push(detectedHz);
+                if (pitchHistory.length > 10) pitchHistory.shift();
+                if (pitchHistory.length >= 4) {
+                    const sortedHz = [...pitchHistory].sort((a, b) => a - b);
+                    const medianHz = sortedHz[Math.floor(sortedHz.length / 2)];
+                    if (Math.abs(parseInt(cwFreqSlider.value) - medianHz) >= 10) {
+                        cwFreqSlider.value = medianHz;
+                        cwFreqVal.textContent = medianHz + ' Hz';
+                        cwFilter1.frequency.setValueAtTime(medianHz, now);
+                        cwFilter2.frequency.setValueAtTime(medianHz, now);
+                        if (sidetoneOsc) sidetoneOsc.frequency.setValueAtTime(medianHz, now);
+                    }
+                }
+            }
+        }
+
+        // 4. Schmitt Trigger Hysteresis (Anti-QSB Fading Hold)
+        const engageThresh = parseInt(micThreshSlider.value);
+             const hystFactor = isWeakDx ? 0.88 : 0.82;
+     const releaseThresh = isDspPlus ? Math.round(engageThresh * hystFactor) : engageThresh;
+
+        const signalPresent = micToneDetected
+            ? (level >= releaseThresh)
+            : (level >= engageThresh);
+
+        ledMark.classList.toggle('on', signalPresent);
+        ledStatusText.textContent = signalPresent ? (isDspPlus ? 'DSP++' : 'CW RX') : 'RX';
+
+        if (signalPresent && !micToneDetected) {
+            micToneDetected = true;
+            micToneStartTime = now;
+            if (micSidetoneToggle.checked) scheduleSidetone(true);
+        } else if (!signalPresent && micToneDetected) {
+            micToneDetected = false;
+            if (micSidetoneToggle.checked) scheduleSidetone(false);
+
+                 const rawDur = now - micToneStartTime;
+         // Compensa l'arrotondamento dei fronti del filtro a 4° ordine (+4ms)
+         const dur = isDspPlus ? (rawDur + 0.004) : rawDur;
+
+            if (dur >= 0.018 && dur <= 0.65) {
+                // Adaptive split threshold for Hand-Key / Bug irregularity
+                let splitMult = 2.0;
+                if (isDspPlus && ditHistory.length >= 3 && dahHistory.length >= 2) {
+                    const ratio = Math.min(4.2, Math.max(2.2, estimatedDahSec / estimatedDitSec));
+                    splitMult = (1.0 + ratio) * 0.5;
+                    telRatio.textContent = ratio.toFixed(2) + 'x';
+                    telSplit.textContent = splitMult.toFixed(2) + 'x';
+                }
+
+                const refBase = micAutoWpmToggle.checked ? estimatedDitSec : (1.2 / parseInt(cwWpmSlider.value));
+                const isDit = dur < (refBase * splitMult);
+
+                if (micAutoWpmToggle.checked && dur >= 0.023 && dur <= 0.60) {
+                    if (isDit) {
+                        ditHistory.push(dur);
+                        if (ditHistory.length > 8) ditHistory.shift();
+                    } else {
+                        dahHistory.push(dur);
+                        if (dahHistory.length > 8) dahHistory.shift();
+                        const sDah = [...dahHistory].sort((a, b) => a - b);
+                        estimatedDahSec = (estimatedDahSec * 0.72) + (sDah[Math.floor(sDah.length / 2)] * 0.28);
+                    }
+
+                    const candidateDit = isDit ? dur : (dur / 3.0);
+                    const combinedHistory = [...ditHistory, candidateDit];
+                    if (combinedHistory.length >= 4) {
+                        const sorted = [...combinedHistory].sort((a, b) => a - b);
+                        const medianDit = sorted[Math.floor(sorted.length / 2)];
+                        estimatedDitSec = (estimatedDitSec * 0.72) + (medianDit * 0.28);
+
+                        const detectedWpm = Math.min(42, Math.max(8, Math.round(1.2 / estimatedDitSec)));
+                        if (Math.abs(parseInt(cwWpmSlider.value) - detectedWpm) >= 1) {
+                            cwWpmSlider.value = detectedWpm;
+                            cwWpmVal.textContent = detectedWpm + ' WPM';
+                        }
+                    }
+                }
+
+                currentSymbol += isDit ? '.' : '-';
+                morseBuffer.textContent = currentSymbol;
+                lastToneEndTime = now;
+                charDecoded = false;
+                spaceAdded = false;
+            }
+        } else if (!signalPresent && !micToneDetected && lastToneEndTime > 0) {
+            const silenceDur = now - lastToneEndTime;
+            const refBase = micAutoWpmToggle.checked ? estimatedDitSec : (1.2 / parseInt(cwWpmSlider.value));
+
+            if (!charDecoded && silenceDur >= refBase * 2.3) {
+                const ch = MORSE_MAP[currentSymbol] || '';
+                if (ch) appendDecodedText(ch);
+                currentSymbol = '';
+                morseBuffer.textContent = '';
+                charDecoded = true;
+            }
+            if (charDecoded && !spaceAdded && silenceDur >= refBase * 5.8) {
+                appendDecodedText(' ');
+                spaceAdded = true;
+            }
+        }
+
+        requestAnimationFrame(processAudioLoop);
+    }
+
+    loadSettings();
+    applyLanguage();
+    updateFilterTopology();
+})();
+</script>
+</body>
+</html>
